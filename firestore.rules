@@ -1,0 +1,184 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwnerUser(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isStoreOwner() {
+      return isSignedIn() && (
+        ('email_verified' in request.auth.token &&
+         'email' in request.auth.token &&
+         request.auth.token.email_verified == true &&
+         request.auth.token.email == 'shinghadebajit0@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidPastOrNowTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidMetalRates(data) {
+      return data.gold22kPerGram is number && data.gold22kPerGram > 0 && data.gold22kPerGram <= 100000 &&
+             data.gold18kPerGram is number && data.gold18kPerGram > 0 && data.gold18kPerGram <= 100000 &&
+             data.gold9kPerGram is number && data.gold9kPerGram > 0 && data.gold9kPerGram <= 100000 &&
+             data.silverPerGram is number && data.silverPerGram > 0 && data.silverPerGram <= 10000 &&
+             (!('makingNoteEn' in data) || (data.makingNoteEn is string && data.makingNoteEn.size() <= 240)) &&
+             (!('makingNoteAs' in data) || (data.makingNoteAs is string && data.makingNoteAs.size() <= 240)) &&
+             data.updatedBy is string && data.updatedBy == request.auth.uid &&
+             isValidPastOrNowTimestamp(data.updatedAt);
+    }
+
+    function isValidCatalogueItem(data) {
+      return data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 120 &&
+             data.titleAs is string && data.titleAs.size() >= 1 && data.titleAs.size() <= 120 &&
+             data.descriptionEn is string && data.descriptionEn.size() <= 800 &&
+             data.descriptionAs is string && data.descriptionAs.size() <= 800 &&
+             data.category is string && data.category in ['BRIDAL', 'NECKLACE', 'DIAMOND', 'BANGLES', 'EARRINGS', 'RINGS', 'SILVER', 'STONES'] &&
+             data.metalPurity is string && data.metalPurity in ['GOLD_22K', 'GOLD_18K', 'GOLD_9K', 'SILVER'] &&
+             data.weightGrams is number && data.weightGrams >= 0 && data.weightGrams <= 5000 &&
+             data.makingCharge is number && data.makingCharge >= 0 && data.makingCharge <= 2000000 &&
+             data.stoneCharge is number && data.stoneCharge >= 0 && data.stoneCharge <= 10000000 &&
+             (!('stoneDetailsEn' in data) || (data.stoneDetailsEn is string && data.stoneDetailsEn.size() <= 200)) &&
+             (!('stoneDetailsAs' in data) || (data.stoneDetailsAs is string && data.stoneDetailsAs.size() <= 200)) &&
+             data.imagePreset is string && data.imagePreset in ['HERO', 'GOLD_NECKLACE', 'DIAMOND_SET', 'BANGLES_SILVER', 'CUSTOM'] &&
+             (!('imageData' in data) || (data.imageData is string && data.imageData.size() <= 400000)) &&
+             data.featured is bool &&
+             data.available is bool &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             isValidPastOrNowTimestamp(data.createdAt) &&
+             isValidPastOrNowTimestamp(data.updatedAt);
+    }
+
+    function isValidStoreInfo(data) {
+      return data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 80 &&
+             data.nameAs is string && data.nameAs.size() >= 1 && data.nameAs.size() <= 80 &&
+             data.establishedYear is int && data.establishedYear >= 1800 && data.establishedYear <= 2100 &&
+             data.addressEn is string && data.addressEn.size() >= 1 && data.addressEn.size() <= 300 &&
+             data.addressAs is string && data.addressAs.size() >= 1 && data.addressAs.size() <= 300 &&
+             data.hoursEn is string && data.hoursEn.size() >= 1 && data.hoursEn.size() <= 160 &&
+             data.hoursAs is string && data.hoursAs.size() >= 1 && data.hoursAs.size() <= 160 &&
+             data.phone is string && data.phone.size() >= 3 && data.phone.size() <= 40 &&
+             data.taglineEn is string && data.taglineEn.size() <= 300 &&
+             data.taglineAs is string && data.taglineAs.size() <= 300 &&
+             data.updatedBy is string && data.updatedBy == request.auth.uid &&
+             isValidPastOrNowTimestamp(data.updatedAt);
+    }
+
+    function isValidUserPreference(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.language is string && data.language in ['EN', 'AS'] &&
+             data.savedBudget is number && data.savedBudget >= 5000 && data.savedBudget <= 50000000 &&
+             isValidPastOrNowTimestamp(data.updatedAt);
+    }
+
+    // --- PUBLIC READ-ONLY STOREFRONT, OWNER-ONLY WRITES ---
+    match /metal_rates/{rateId} {
+      allow get: if isValidId(rateId) && rateId == 'current';
+      allow list: if false;
+
+      allow create: if isStoreOwner() &&
+                       isValidId(rateId) && rateId == 'current' &&
+                       incoming().keys().hasAll(['gold22kPerGram', 'gold18kPerGram', 'gold9kPerGram', 'silverPerGram', 'updatedBy', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['gold22kPerGram', 'gold18kPerGram', 'gold9kPerGram', 'silverPerGram', 'makingNoteEn', 'makingNoteAs', 'updatedBy', 'updatedAt']) &&
+                       isValidMetalRates(incoming());
+
+      allow update: if isStoreOwner() &&
+                       isValidId(rateId) && rateId == 'current' &&
+                       isValidMetalRates(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['gold22kPerGram', 'gold18kPerGram', 'gold9kPerGram', 'silverPerGram', 'makingNoteEn', 'makingNoteAs', 'updatedBy', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    match /catalogue/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if resource.data.available == true || isStoreOwner();
+
+      allow create: if isStoreOwner() &&
+                       isValidId(itemId) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().keys().hasAll(['titleEn', 'titleAs', 'descriptionEn', 'descriptionAs', 'category', 'metalPurity', 'weightGrams', 'makingCharge', 'stoneCharge', 'imagePreset', 'featured', 'available', 'ownerUid', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['titleEn', 'titleAs', 'descriptionEn', 'descriptionAs', 'category', 'metalPurity', 'weightGrams', 'makingCharge', 'stoneCharge', 'stoneDetailsEn', 'stoneDetailsAs', 'imagePreset', 'imageData', 'featured', 'available', 'ownerUid', 'createdAt', 'updatedAt']) &&
+                       isValidCatalogueItem(incoming());
+
+      allow update: if isStoreOwner() &&
+                       isValidId(itemId) &&
+                       isValidCatalogueItem(incoming()) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['titleEn', 'titleAs', 'descriptionEn', 'descriptionAs', 'category', 'metalPurity', 'weightGrams', 'makingCharge', 'stoneCharge', 'stoneDetailsEn', 'stoneDetailsAs', 'imagePreset', 'imageData', 'featured', 'available', 'updatedAt']);
+
+      allow delete: if isStoreOwner() && isValidId(itemId);
+    }
+
+    match /store_info/{infoId} {
+      allow get: if isValidId(infoId) && infoId == 'main';
+      allow list: if false;
+
+      allow create: if isStoreOwner() &&
+                       isValidId(infoId) && infoId == 'main' &&
+                       incoming().keys().hasAll(['nameEn', 'nameAs', 'establishedYear', 'addressEn', 'addressAs', 'hoursEn', 'hoursAs', 'phone', 'taglineEn', 'taglineAs', 'updatedBy', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['nameEn', 'nameAs', 'establishedYear', 'addressEn', 'addressAs', 'hoursEn', 'hoursAs', 'phone', 'taglineEn', 'taglineAs', 'updatedBy', 'updatedAt']) &&
+                       isValidStoreInfo(incoming());
+
+      allow update: if isStoreOwner() &&
+                       isValidId(infoId) && infoId == 'main' &&
+                       isValidStoreInfo(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['nameEn', 'nameAs', 'establishedYear', 'addressEn', 'addressAs', 'hoursEn', 'hoursAs', 'phone', 'taglineEn', 'taglineAs', 'updatedBy', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // --- ADMIN LOOKUP (NO CLIENT WRITES) ---
+    match /admins/{adminUid} {
+      allow get: if isOwnerUser(adminUid);
+      allow list, create, update, delete: if false;
+    }
+
+    // --- PRIVATE PER-USER PREFERENCES ---
+    match /users/{userId} {
+      allow get: if isOwnerUser(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwnerUser(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'language', 'savedBudget', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'language', 'savedBudget', 'updatedAt']) &&
+                       isValidUserPreference(incoming(), userId);
+
+      allow update: if isOwnerUser(userId) &&
+                       isValidId(userId) &&
+                       isValidUserPreference(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['language', 'savedBudget', 'updatedAt']);
+
+      allow delete: if isOwnerUser(userId) && isValidId(userId);
+    }
+  }
+}

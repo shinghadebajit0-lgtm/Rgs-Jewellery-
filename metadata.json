@@ -1,0 +1,6 @@
+{
+  "name": "Shingha Jewellery",
+  "description": "Established 1925 in Assam. Bilingual (Assamese & English) gold & diamond jewellery catalogue with live 22K, 18K, 9K gold and silver rates, budget finder, and owner-only management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

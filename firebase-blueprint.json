@@ -1,0 +1,100 @@
+{
+  "entities": {
+    "MetalRates": {
+      "title": "MetalRates",
+      "description": "Live gold (22K, 18K, 9K) and silver rates per gram published exclusively by the Shingha Jewellery owner.",
+      "type": "object",
+      "properties": {
+        "gold22kPerGram": { "type": "number", "description": "Rate of 22K (916) gold per gram in INR" },
+        "gold18kPerGram": { "type": "number", "description": "Rate of 18K (750) gold per gram in INR" },
+        "gold9kPerGram": { "type": "number", "description": "Rate of 9K (375) gold per gram in INR" },
+        "silverPerGram": { "type": "number", "description": "Rate of silver per gram in INR" },
+        "makingNoteEn": { "type": "string", "description": "Optional note in English about rates or GST" },
+        "makingNoteAs": { "type": "string", "description": "Optional note in Assamese about rates or GST" },
+        "updatedBy": { "type": "string", "description": "Owner UID who last updated rates" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update (FieldValue.serverTimestamp())" }
+      },
+      "required": ["gold22kPerGram", "gold18kPerGram", "gold9kPerGram", "silverPerGram", "updatedBy", "updatedAt"]
+    },
+    "CatalogueItem": {
+      "title": "CatalogueItem",
+      "description": "A jewellery piece displayed in the read-only customer showcase catalogue. Managed exclusively by the owner.",
+      "type": "object",
+      "properties": {
+        "titleEn": { "type": "string", "description": "Item title in English" },
+        "titleAs": { "type": "string", "description": "Item title in Assamese" },
+        "descriptionEn": { "type": "string", "description": "Item description in English" },
+        "descriptionAs": { "type": "string", "description": "Item description in Assamese" },
+        "category": { "type": "string", "enum": ["BRIDAL", "NECKLACE", "DIAMOND", "BANGLES", "EARRINGS", "RINGS", "SILVER", "STONES"], "description": "Jewellery category" },
+        "metalPurity": { "type": "string", "enum": ["GOLD_22K", "GOLD_18K", "GOLD_9K", "SILVER"], "description": "Primary metal purity used for live rate pricing" },
+        "weightGrams": { "type": "number", "description": "Net metal weight in grams" },
+        "makingCharge": { "type": "number", "description": "Estimated making charge in INR" },
+        "stoneCharge": { "type": "number", "description": "Diamond or precious stone value in INR" },
+        "stoneDetailsEn": { "type": "string", "description": "Optional diamond/gemstone specs in English" },
+        "stoneDetailsAs": { "type": "string", "description": "Optional diamond/gemstone specs in Assamese" },
+        "imagePreset": { "type": "string", "enum": ["HERO", "GOLD_NECKLACE", "DIAMOND_SET", "BANGLES_SILVER", "CUSTOM"], "description": "Bundled studio photo preset key or CUSTOM when imageData is present" },
+        "imageData": { "type": "string", "description": "Optional compressed Base64 JPEG thumbnail chosen by owner" },
+        "featured": { "type": "boolean", "description": "Whether item appears in Home featured showcase" },
+        "available": { "type": "boolean", "description": "Whether item is currently displayed in showroom" },
+        "ownerUid": { "type": "string", "description": "Owner UID who created the item" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Immutable server creation timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update" }
+      },
+      "required": ["titleEn", "titleAs", "descriptionEn", "descriptionAs", "category", "metalPurity", "weightGrams", "makingCharge", "stoneCharge", "imagePreset", "featured", "available", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "StoreInfo": {
+      "title": "StoreInfo",
+      "description": "Shingha Jewellery showroom heritage, Assam address, hours, and phone managed exclusively by the owner.",
+      "type": "object",
+      "properties": {
+        "nameEn": { "type": "string", "description": "Store name in English" },
+        "nameAs": { "type": "string", "description": "Store name in Assamese" },
+        "establishedYear": { "type": "integer", "description": "Year established (1925)" },
+        "addressEn": { "type": "string", "description": "Showroom address in Assam (English)" },
+        "addressAs": { "type": "string", "description": "Showroom address in Assam (Assamese)" },
+        "hoursEn": { "type": "string", "description": "Opening hours in English" },
+        "hoursAs": { "type": "string", "description": "Opening hours in Assamese" },
+        "phone": { "type": "string", "description": "Contact phone number" },
+        "taglineEn": { "type": "string", "description": "Heritage tagline in English" },
+        "taglineAs": { "type": "string", "description": "Heritage tagline in Assamese" },
+        "updatedBy": { "type": "string", "description": "Owner UID who last updated showroom info" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update" }
+      },
+      "required": ["nameEn", "nameAs", "establishedYear", "addressEn", "addressAs", "hoursEn", "hoursAs", "phone", "taglineEn", "taglineAs", "updatedBy", "updatedAt"]
+    },
+    "UserPreference": {
+      "title": "UserPreference",
+      "description": "Private per-user preferences such as selected language and saved budget amount.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated user UID" },
+        "language": { "type": "string", "enum": ["EN", "AS"], "description": "Preferred UI language" },
+        "savedBudget": { "type": "number", "description": "Customer's last explored budget in INR" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update" }
+      },
+      "required": ["userId", "language", "savedBudget", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/metal_rates/{rateId}": {
+      "schema": { "$ref": "#/entities/MetalRates" },
+      "description": "Publicly readable live metal rates document ('current'). Owner-only writes."
+    },
+    "/catalogue/{itemId}": {
+      "schema": { "$ref": "#/entities/CatalogueItem" },
+      "description": "Publicly readable gold, diamond, silver, and gemstone showcase catalogue. Owner-only writes."
+    },
+    "/store_info/{infoId}": {
+      "schema": { "$ref": "#/entities/StoreInfo" },
+      "description": "Publicly readable showroom address and heritage info ('main'). Owner-only writes."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/UserPreference" },
+      "description": "Server-managed admin allowlist lookup documents; read only by self, no client writes."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPreference" },
+      "description": "Strictly private per-user preference document scoped to the signed-in user."
+    }
+  }
+}
